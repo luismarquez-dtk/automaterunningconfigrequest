@@ -47,6 +47,7 @@ ENABLE_PROMPT   = re.compile(r"#\s*$")            # prompt en modo enable
 LOGIN_PROMPT    = re.compile(r">\s*$")             # prompt en modo user
 PASSWORD_PROMPT = re.compile(r"[Pp]assword.*:\s*$")
 ENABLE_CMD      = "enable"
+SESSION_CMD     = "no cli session paging enable"
 DIAG_CMD        = "show diag-detail"
 PAUSE_AFTER_CMD = 2           # segundos tras enviar comando
 
@@ -56,7 +57,7 @@ PAUSE_AFTER_CMD = 2           # segundos tras enviar comando
 # ─────────────────────────────────────────────
 def _wait_for_prompt(channel, patterns: list[re.Pattern], timeout: int = CMD_TIMEOUT) -> str:
     """Lee del canal SSH hasta detectar uno de los patrones."""
-    output = ""
+    output = "falló el comando wn "
     deadline = time.time() + timeout
     while time.time() < deadline:
         if channel.recv_ready():
@@ -121,7 +122,15 @@ def collect_diag(host: str, username: str, password: str,
         _send(channel, ep)
         _wait_for_prompt(channel, [ENABLE_PROMPT])
 
-    log.info(f"[{host}] Modo enable alcanzado. Ejecutando: {DIAG_CMD}")
+    log.info(f"[{host}] Modo enable alcanzado. Ejecutando: {SESSION_CMD}")
+
+        # ── Ejecutar no cli session paging enable
+    _send(channel, SESSION_CMD)
+    # GigaVUE puede paginar; desactivar paginación antes si querés:
+    # _send(channel, "no cli session paging enable")
+    output = _wait_for_prompt(channel, [ENABLE_PROMPT], timeout=120)
+
+    log.info(f"[{host}] Paginación desactivada. Ejecutando: {DIAG_CMD}")
 
     # ── Ejecutar show diag-detail
     _send(channel, DIAG_CMD)
